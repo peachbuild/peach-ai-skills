@@ -4,7 +4,7 @@ Checked: **2026-12-10**. Verified package: **`@masterpeach/arc-aggregator-sdk@1.
 
 Sources: [overview](https://docs.peach.ag/documentation/arc/aggregator/overview), [Direct Allowance](https://docs.peach.ag/documentation/arc/aggregator/core-features/direct-allowance), [Permit2 Witness](https://docs.peach.ag/documentation/arc/aggregator/core-features/delegated-execution-with-permit2-witness), [slippage](https://docs.peach.ag/documentation/arc/aggregator/core-features/slippage), [client configuration](https://docs.peach.ag/documentation/arc/aggregator/core-features/api-configuration-cancellation-and-errors).
 
-**Exact-input only:** `amount` is the input budget; fixed-output/exact-output mode is unsupported. Use `byAmountIn: true` when the pinned SDK exposes that legacy option. Callers do not supply `v`; the SDK may append its compatibility value internally.
+Use `amount` as the input budget and pass `byAmountIn: true` when exposed. See [HTTP API versions](http-api.md#api-and-router-versions) for the SDK's compatibility query and the Router endpoint mapping.
 
 ## Start with a read-only preview
 
@@ -97,7 +97,7 @@ The SDK allows up to 60 seconds of client clock skew in the upper deadline bound
 
 ## Direct Allowance: payer equals executor
 
-1. After the application's user confirms the preview, call `arc.swapAllowance` with the same order, explicit `slippageBps`, `deadlineSecs`, and `nativeIn: false`, `nativeOut: false`. It returns a fresh validated Router V2 transaction without submitting it. SDK `swap()` is V1; its approval and transaction destination use the V1 pin.
+1. After the application's user confirms the preview, call `arc.allowanceSwap()` or `arc.swapAllowance()` with the same order, explicit `slippageBps`, `deadlineSecs`, and `nativeIn: false`, `nativeOut: false`. Both return a fresh validated Router V2 transaction. SDK `swap()` is V1. It uses the V1 pin for approval and transaction destination.
 2. Require `prepared.tx.amountOutMin >= confirmedMinOut`. A lower bound requires a fresh preview and confirmation. SDK validation of the new quote does not preserve a previous user confirmation for you.
 3. Use `arc.buildDirectApprovalRequest(prepared, payer)` to obtain an exact approval if needed. The approval transaction goes to the **input token contract**; its encoded spender is the **Execution Router proxy**. Submit through the connected application wallet and require an approval receipt with `status === "success"`.
 4. If approval/signing delay has made the execution stale, obtain a fresh `arc.swapAllowance` with unchanged confirmed terms, recheck its minimum and allowance. Do not edit its deadline or other calldata fields.

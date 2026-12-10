@@ -5,15 +5,16 @@ description: Build or review Peach Arc Launchpad integrations for Classic on Arc
 
 # Arc Launchpad
 
-Use the root import of `@masterpeach/launchpad-sdk@1.0.1` for **Classic on Arc Mainnet (`5042`)**. The stable package also exports a legacy Classic RC2 deployment for Arc Testnet (`5042002`); select it only for existing Classic fixtures or integrations. **Launchpad Pro** is a separate Testnet integration using the experimental SDK's `/v2` export. Use the [official product selector](https://docs.peach.ag/documentation/arc/launchpad) for Pro, including its matching addresses and ABIs. Never mix Classic and Pro deployments or infer a Mainnet Pro deployment.
+Use `@masterpeach/launchpad-sdk@1.0.1` with the root SDK and `/abi` exports for **Classic on Arc Mainnet (`5042`)**. Select the stable package's legacy Classic RC2 Testnet preset only for existing Classic fixtures or integrations. For **Pro on Arc Testnet (`5042002`)**, pin `@masterpeach/launchpad-sdk@0.0.0-experimental-20261120084328` and use its `/v2` and `/v2/abi` exports for Core V7 and Distributor V2. These interfaces use the selected chain's RPC and contract ABI. See [Networks and contracts](references/networks-and-contracts.md) for the matching presets and verification calls.
 
 ## Read for the current task
 
 | Task | Reference |
 | --- | --- |
 | Select a network, verify deployment, obtain ABIs and contract roles | [Networks and contracts](references/networks-and-contracts.md) |
-| Check slippage, initial-buy minima, launch economics, Holder creation or curve trades | [Creation and trading](references/creation-and-trading.md) |
-| Graduation, fees, Partners, Holder claims, vesting, recovery or indexing | [Graduation and revenue](references/graduation-and-revenue.md) |
+| Classic slippage, initial-buy minima, launch economics, Holder creation or curve trades | [Creation and trading](references/creation-and-trading.md) |
+| Classic graduation, fees, Partners, Holder claims, vesting, recovery or indexing | [Graduation and revenue](references/graduation-and-revenue.md) |
+| Pro creation, trades and revenue strategies | [Pro Testnet interfaces](references/networks-and-contracts.md#pro-testnet-interfaces) and [Pro feature guides](https://docs.peach.ag/documentation/arc/launchpad/launchpad-pro/core-features) |
 
 Use the [official overview](https://docs.peach.ag/documentation/arc/launchpad) and the feature links in these references for task-specific details. GitBook pages also have `.md` versions. Do not load every feature guide for an ordinary creation or trade integration.
 
@@ -27,9 +28,9 @@ Use the [official overview](https://docs.peach.ag/documentation/arc/launchpad) a
 ## Integration invariants
 
 - Select the product and network explicitly. Do not treat the Classic RC2 examples as Pro tutorials. Never change only the chain ID while retaining another network's deployment.
-- Match the published SDK to current contract wiring, including the Holder-aware Forwarder. Run `verifyLaunchpadDeployment`; do not bypass a mismatch by overriding only the Factory.
+- Match the SDK to the current contract wiring. Run `verifyLaunchpadDeployment` for Classic, or `verifyLaunchpadV2Deployment` for Pro Core and `verifyLaunchpadProDistribution` for Pro revenue sharing. Resolve any mismatch against the full deployment before preparing a transaction.
 - Check launch permissions and on-chain economics before creation. Keep a nonzero `expectedEconomics` tied to the creator's confirmed terms; never fall back to an unchecked commitment.
-- Creation via Forwarder approves the current Forwarder; direct Factory creation approves Factory. Curve trades approve the token's own `BondingCurve`, resolved from Factory.
+- For Classic creation, select the spender for the chosen Factory or Forwarder operation. Pro revenue-sharing creation uses the Pro Revenue Forwarder. Curve trades approve the token's own `BondingCurve`, resolved from its Factory.
 - Validate launch-token membership before reading a launch record. Use a common `blockNumber` for related mutable reads. Amounts are `bigint`; gas and ERC-20 USDC have different decimal scales.
 - `prepare*` validates/simulates, `send` broadcasts, and `wait` must return `status === "confirmed"`. Pass confirmations explicitly and preserve prepared requests and gas headroom.
 - `graduationReady` closes curve trading even before a sweep. Sweep, pool creation and Aggregator availability are separate conditions. An automatic-graduation failure does not necessarily fail the buy or creation.

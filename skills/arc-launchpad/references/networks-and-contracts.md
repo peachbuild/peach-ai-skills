@@ -1,6 +1,6 @@
 # Networks, deployment verification and ABIs
 
-Package/examples rechecked: **2026-12-10**. Verified package: **`@masterpeach/launchpad-sdk@1.0.1`**, with `viem@2.55.10`. The stable package exports were checked offline. The Mainnet addresses below are Classic; the Testnet column is the stable package's historical Classic RC2 preset, not Pro. Current on-chain wiring and economics were not verified.
+Checked **2026-12-10** with `viem@2.55.10`. Classic examples and preset exports were checked offline with `@masterpeach/launchpad-sdk@1.0.1`. The table below covers Classic Mainnet and legacy Classic RC2. The Pro section records a separate Testnet RPC verification.
 
 Sources: [contract addresses](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/contract-address), [Classic/Pro product selector](https://docs.peach.ag/documentation/arc/launchpad), [published package](https://www.npmjs.com/package/@masterpeach/launchpad-sdk/v/1.0.1).
 
@@ -38,9 +38,19 @@ USDC's ERC-20 address is `0x3600000000000000000000000000000000000000` on both ne
 
 The old Mainnet Forwarder `0x9C87E4bf9720b7e40DeD02D23193F75Cb3E6dFF7` is retained in the checked SDK as `legacyLaunchForwarder` for history, not as a creation fallback. Earlier SDK snapshots also omitted the Mainnet Holder factory. Upgrade/reconcile the full deployment and its ABI when these values differ. `verifyLaunchpadDeployment` checks identity, wiring and economics, including the Factory's current Forwarder and the Holder factory's authorized Forwarder. Do not suppress its failures.
 
-## Pro Testnet is a separate integration
+## Pro Testnet interfaces
 
-Use the [Pro quickstart](https://docs.peach.ag/documentation/arc/launchpad/launchpad-pro/quickstart) and [Pro deployment](https://docs.peach.ag/documentation/arc/launchpad/launchpad-pro/contract-address) when the task requires separate buy/sell Creator Tax, Creator-selected pool protection, or [Distributor V2 revenue strategies](https://docs.peach.ag/documentation/arc/launchpad/launchpad-pro/core-features/revenue-distribution). Pin the experimental version specified by the integration. Check network, Factory, and published per-token reward instance before choosing an ABI or an approval target. Do not apply the Classic Holder/Forwarder recipe to Pro. Pro is documentation-only here; the offline examples below use Classic.
+The npm `experimental` tag resolved to `@masterpeach/launchpad-sdk@0.0.0-experimental-20261120084328` on the check date. Pin that version when following this reference. The [Pro quickstart](https://docs.peach.ag/documentation/arc/launchpad/launchpad-pro/quickstart) illustrates the same Testnet deployment with the older `0.0.0-experimental-20261104025800` package. The stable `1.0.1` package exposes the Classic interfaces.
+
+| Interface | SDK export and deployment | Read-only verification |
+| --- | --- | --- |
+| Pro Core V7 | `/v2`, `createLaunchpadV2Client` with `arcTestnetLaunchpadV2Deployment` | `verifyLaunchpadV2Deployment(client, { blockNumber })` |
+| Pro Distributor V2 | `/v2`, `createLaunchpadProClient` with both `arcTestnetLaunchpadV2Deployment` and `arcTestnetProDistributionDeployment` | `verifyLaunchpadProDistribution(client, { blockNumber })` |
+| Pro contract ABIs | `/v2/abi` for matching contract-level reads and calldata | Resolve the Factory, Forwarder or published per-token reward instance for the operation |
+
+Both SDK verifiers passed over `https://rpc.testnet.arc.io` at block `76595541` on Arc Testnet (`5042002`). The Core preset uses Factory `0x957B372851b845303714EdF151B80355a7fC1057` and release `testnet-2026-11-03-creator-duration`. The Distributor preset uses Revenue Forwarder `0x38511286B3280c9504B0b3436CFc535f461Daa1B`. Use the V7 creation request for separate buy/sell Creator Tax and `protectionDays`. For revenue sharing, use `previewLaunchpadProRevenueLaunch` and `prepareLaunchpadProRevenueLaunch` with the verified Revenue Forwarder. The complete TypeScript examples below use Classic.
+
+[Published experimental SDK](https://www.npmjs.com/package/@masterpeach/launchpad-sdk/v/0.0.0-experimental-20261120084328) · [Pro contract addresses](https://docs.peach.ag/documentation/arc/launchpad/launchpad-pro/contract-address) · [Pro revenue distribution](https://docs.peach.ag/documentation/arc/launchpad/launchpad-pro/core-features/revenue-distribution)
 
 ## SDK to contract map
 

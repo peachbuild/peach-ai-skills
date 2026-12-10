@@ -1,5 +1,10 @@
 # Changelog
 
+## Arc interface refresh — 2026-12-10
+
+- Document Mainnet Router V2 Direct, Permit2 and Merge Swap endpoints, including request formats, optional pool identifiers, legacy V1 compatibility, and the SDK's `v=1001500` query value. Verify public status, preview and quote responses. Check Permit2 POST and Merge Swap request serialization offline.
+- Pin Launchpad Pro's npm experimental release and document the `/v2` and `/v2/abi` interfaces. Verify the Core V7 and Distributor V2 presets via Testnet RPC at block `76595541`.
+
 ## Arc skills refresh — 2026-12-10
 
 - Verify examples against Arc Aggregator SDK 1.4.0. Separate the V1 legacy preview/Router from V2 Direct Allowance and Permit2, and document Merge Swap, single-input partial fills, and Circle Unified Account.

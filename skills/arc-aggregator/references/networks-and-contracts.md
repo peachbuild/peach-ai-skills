@@ -9,9 +9,10 @@ Sources: [SDK source repository](https://github.com/peachbuild/arc-aggregator-sd
 | Setting | Required value |
 | --- | --- |
 | Chain ID | `5042` |
-| RPC | `https://rpc.arc-scan.org` |
+| RPC | `https://rpc.mainnet.arc.io` |
 | API base URL | `https://api.peach.ag/arc` |
-| Quote URL | `https://api.peach.ag/arc/router/find_routes` |
+| Preview URL | `https://api.peach.ag/arc/router/find_routes` |
+| V2 Direct quote and calldata URL | `https://api.peach.ag/arc/router/allowance/swap` |
 | Router V2: Direct Allowance, Permit2 and Merge Swap | `0xb3401Af65D38cc51cAeC2DaC2D75cbC33525023d` |
 | Router V1: legacy `swap()` and `find_routes` preview identity | `0x2528F3190603B85A155D48C31946703d71f921ED` |
 | Canonical execution Permit2 | `0x000000000022D473030F116dDEE9F6B43aC78BA3` |
@@ -57,7 +58,7 @@ export const mainnet = defineChain({
   id: 5042,
   name: "Arc Mainnet",
   nativeCurrency: { name: "USDC", symbol: "USDC", decimals: 18 },
-  rpcUrls: { default: { http: ["https://rpc.arc-scan.org"] } },
+  rpcUrls: { default: { http: ["https://rpc.mainnet.arc.io"] } },
 });
 
 export function assertMainnetStatus(status: ApiStatusData): void {
@@ -85,4 +86,4 @@ export async function createMainnetClient() {
 }
 ```
 
-The public Mainnet status and one read-only legacy preview on the check date returned the V2 and V1 identities above, respectively. Recheck at integration time; this does not verify all providers, contract wiring or transaction execution.
+On the check date, the public RPC reported chain ID `5042`. Mainnet status, the legacy preview and the V2 quote endpoints returned their expected Router identities. See [HTTP API](http-api.md) for the verified request scope.

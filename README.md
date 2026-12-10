@@ -33,12 +33,13 @@ Example requests:
 
 ## Compatibility and sources
 
-| Skill | Verified package | Source check |
+| Skill | Verified package | Interface |
 | --- | --- | --- |
-| `arc-aggregator` | `@masterpeach/arc-aggregator-sdk@1.4.0`, viem `2.55.10` | Published package and official docs checked 2026-12-10 |
-| `arc-launchpad` | `@masterpeach/launchpad-sdk@1.0.1`, viem `2.55.10` | Published package and official docs checked 2026-12-10 |
+| `arc-aggregator` | `@masterpeach/arc-aggregator-sdk@1.4.0` | [Mainnet HTTP API and Router V2](skills/arc-aggregator/references/http-api.md) |
+| `arc-launchpad` Classic | `@masterpeach/launchpad-sdk@1.0.1` | [Classic Mainnet root SDK and `/abi`](skills/arc-launchpad/references/networks-and-contracts.md) |
+| `arc-launchpad` Pro | `@masterpeach/launchpad-sdk@0.0.0-experimental-20261120084328` | [Pro Testnet Core V7 and Distributor V2](skills/arc-launchpad/references/networks-and-contracts.md#pro-testnet-interfaces) |
 
-The stable Launchpad examples use the SDK root import. [Launchpad Pro](https://docs.peach.ag/documentation/arc/launchpad) is a separate Testnet integration using the experimental SDK's `/v2` import, not the Classic RC2 preset. See the [changelog](CHANGELOG.md) for the verification scope.
+Checked on 2026-12-10 with viem `2.55.10`. The complete Launchpad examples target Classic. See the [changelog](CHANGELOG.md) for the verification scope.
 
 Arc Aggregator uses viem and the `https://api.peach.ag/arc` API. Mainnet and Testnet use separate network and contract configurations. Deployment addresses are dated documentation snapshots, not proof of current on-chain wiring.
 

@@ -163,33 +163,57 @@ try {
 
 // Inspect the published client's request routing without obtaining execution artifacts.
 const { ApiClient } = await import(pathToFileURL(join(modules, "@masterpeach/arc-aggregator-sdk/dist/index.js")).href);
-const executionRequests = [];
-const api = new ApiClient({ baseUrl: API_BASE_URL, chainId: 5042, fetch: async (input, init) => {
+let executionRequest;
+const api = new ApiClient({ baseUrl: API_BASE_URL, chainId: 5042, apiKey: "fixture-key", fetch: async (input, init) => {
   const url = new URL(String(input));
   assert.equal(url.searchParams.get("chain_id"), "5042");
-  executionRequests.push({ path: url.pathname, url, init });
+  assert.equal(executionRequest, undefined, "Expected only one HTTP request");
+  executionRequest = { url, init };
   return new Response(JSON.stringify({ code: 5010, msg: "offline fixture" }), {
     headers: { "content-type": "application/json" },
   });
 } });
 const direct = { from, target, amount: 1000n, executor: target };
 const delegated = { ...direct, payer: from, recipient: target };
+const build = { quoteId: `0x${"ab".repeat(32)}`, payerSignature: `0x${"cd".repeat(65)}` };
+const merge = { froms: [{ coinType: from, amount: 1000n }], target, executor: target };
+const mergeInputs = [{ coin_type: from, amount: "1000" }];
 for (const [request, path] of [
   [() => api.swap(direct), "/arc/router/swap"],
-  [() => api.swapAllowance({ ...direct, partialFill: true }), "/arc/router/swap/allowance"],
+  [() => api.swapAllowance(direct), "/arc/router/swap/allowance"],
   [() => api.allowanceSwap(direct), "/arc/router/allowance/swap"],
   [() => api.swapPermit2(delegated), "/arc/router/swap/permit2"],
   [() => api.permit2Swap(delegated), "/arc/router/permit2/swap"],
-  [() => api.getMergeSwapAllowance({ froms: [{ coinType: from, amount: 1000n }], target, executor: target }, "POST"),
-    "/arc/router/allowance/merge_swap"],
 ]) {
-  const before = executionRequests.length;
-  await assert.rejects(request, error => error.code === 5010);
-  assert.equal(executionRequests.length, before + 1);
-  assert.equal(executionRequests.at(-1).path, path);
+  const { url } = await checkRequest(request, path, "GET");
+  assert.equal(url.searchParams.get("v"), "1001500");
 }
-assert.equal(executionRequests[1].url.searchParams.get("partial_fill"), "true");
-assert.equal(executionRequests.at(-1).init.method, "POST");
+const partial = await checkRequest(() => api.allowanceSwap({ ...direct, partialFill: true }), "/arc/router/allowance/swap", "GET");
+assert.equal(partial.url.searchParams.get("partial_fill"), "true");
+
+const permit2Build = await checkRequest(() => api.swapPermit2Build(build), "/arc/router/swap/permit2/build", "POST");
+assert.deepEqual([...permit2Build.url.searchParams], [["chain_id", "5042"]]);
+assert.deepEqual(JSON.parse(permit2Build.init.body), { quote_id: build.quoteId, payer_signature: build.payerSignature });
+
+const mergePath = "/arc/router/allowance/merge_swap";
+const mergeGet = await checkRequest(() => api.getMergeSwapAllowance(merge), mergePath, "GET");
+assert.deepEqual(JSON.parse(mergeGet.url.searchParams.get("froms")), mergeInputs);
+const mergePost = await checkRequest(() => api.getMergeSwapAllowance(merge, "POST"), mergePath, "POST");
+assert.deepEqual([...mergePost.url.searchParams], [["chain_id", "5042"]]);
+const mergeBody = JSON.parse(mergePost.init.body);
+assert.deepEqual(mergeBody.froms, mergeInputs);
+assert.equal(mergeBody.apikey, "fixture-key");
+assert(!Object.hasOwn(mergeBody, "chain_id"));
+assert(!Object.hasOwn(mergeBody, "v"));
+
+async function checkRequest(request, path, method) {
+  executionRequest = undefined;
+  await assert.rejects(request, error => error.code === 5010);
+  assert(executionRequest);
+  assert.equal(executionRequest.url.pathname, path);
+  assert.equal(executionRequest.init?.method ?? "GET", method);
+  return executionRequest;
+}
 
 const launchpad = await import(pathToFileURL(join(modules, "@masterpeach/launchpad-sdk/dist/index.js")).href);
 const addressDoc = readFileSync(join(root, "skills/arc-launchpad/references/networks-and-contracts.md"), "utf8");

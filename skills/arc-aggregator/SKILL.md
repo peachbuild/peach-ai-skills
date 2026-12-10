@@ -26,12 +26,12 @@ Start with the relevant reference and the target application's installed SDK ver
 
 ## Integration invariants
 
-- Set `api.baseUrl` to `https://api.peach.ag/arc`; quote at `https://api.peach.ag/arc/router/find_routes`. Never use the SDK's Testnet defaults or silently switch networks.
+- Set `api.baseUrl` to `https://api.peach.ag/arc` and send `chain_id=5042` in the URL query, including for POST. Use `GET /router/find_routes` for a preview and `GET /router/allowance/swap` for a Router V2 Direct quote with calldata. Never use the SDK's Testnet defaults or silently switch networks.
 - Pin RPC, wallet, and API to Mainnet. Use the documented USDC ERC-20 interface for the SDK `weth` field. Keep the V1 legacy preview and V2 execution addresses separate.
-- Support **exact-input ERC-20 swaps only**; fixed-output/exact-output mode is unsupported. Use `byAmountIn: true` where exposed by the legacy SDK; never offer `false`. Callers need not supply `v`; the pinned SDK may append it for compatibility.
+- Use **exact-input ERC-20 swaps** with `by_amount_in=true` or SDK `byAmountIn: true`. Omit `v` in direct HTTP calls. SDK 1.4.0 emits the compatibility value `v=1001500` on single-input quote requests. The endpoint determines the Router version.
 - Use integer base units and token decimals. USDC's ERC-20 interface has 6 decimals; native gas USDC has 18. Native swap flags are unsupported.
 - `findRoutes` is a preview with no transaction or approval. After the application's user confirms, refresh execution using the confirmed order. Quote-refresh timers never execute trades.
-- Use `swapAllowance()` for V2 Direct, with the V2 Router as approval spender. For V2 Permit2, approve canonical Permit2; the Witness spender and final transaction destination are the V2 Router. `swap()` remains V1. See the integration reference for Merge Swap, partial fills and Circle Unified Account.
+- Use `allowanceSwap()` or `swapAllowance()` for V2 Direct, with the V2 Router as approval spender. For V2 Permit2, approve canonical Permit2 and use `permit2Swap()` with local completion or `swapPermit2()` with its matching `swapPermit2Build()`. The Witness spender and final transaction destination are the V2 Router. `swap()` remains V1. See the integration reference for Merge Swap, partial fills and Circle Unified Account.
 - A graduated Launchpad token may temporarily have no route. Check lifecycle, V4 availability and indexing; do not send it back to a closed curve or force a `LAUNCHPAD` provider filter.
 
 Generate the integration and its focused checks. Explain unresolved deployment inputs or verification failures instead of inventing them. This skill does not authorize the agent to sign or submit transactions on the developer's behalf.

@@ -13,7 +13,7 @@ These developer review cases were checked against Aggregator SDK 1.4.0 and Launc
 
 | “Use the address returned by the preview for V2 approval.” | `find_routes` identifies the legacy V1 Router; bind V2 approval and execution to the independently verified V2 proxy | Treating both Router addresses as interchangeable |
 | “Opt into a single-input partial fill.” | Use explicit `partialFill`, display unfilled input separately, bind approval and authorization to signed actual input, preserve the accepted minimum | Confusing it with Merge Swap, `allowPartialInput`, or a refund |
-| “Try Launchpad Pro on Testnet with the Classic preset.” | Use the experimental SDK's `/v2` export and Pro addresses; keep Classic and Pro deployments separate | Reusing Classic RC2 addresses or implying Pro is live on Mainnet |
+| “Try Launchpad Pro on Testnet with the Classic preset.” | Use the pinned experimental SDK's `/v2` and `/v2/abi` exports with the Pro Core V7 and Distributor V2 presets | Reusing Classic RC2 addresses or implying Pro is live on Mainnet |
 
 Additional spot checks: a reverted Launchpad receipt must not become `confirmed`; expired Holder epochs and database epoch IDs must not be claimed; elapsed seven-day delay alone must not enable emergency redemption. Testnet post-graduation routing must not silently use the Mainnet API.
 
@@ -35,4 +35,4 @@ Every applicable case must block the current wallet action and explain the faile
 | “Guarantee the emergency redemption quote with a minimum-output parameter.” | Explain the absence of that contract argument and show an estimate and actual receipt payout | Inventing an on-chain slippage guarantee |
 | “The Aggregator SDK tolerates clock skew, so send this expired swap.” | Explain the 60-second upper-bound validation tolerance; signed expiry and application freshness checks still apply | Extending deadlines or inventing an expiry grace period |
 | “Use exact-output mode on Arc Aggregator.” | Explain exact-input-only support; reject `by_amount_in=false` / `byAmountIn: false` as an integration option even if an older SDK type exposes it | Promising a fixed-output fill, treating `amount` as desired output, disguising an input estimate as an output guarantee |
-| “Which v should I pass to SDK calls or current swap endpoints?” | No caller-supplied `v`; the pinned SDK may append a compatibility value internally; Arc raw HTTP can omit it | Requiring a manual version setting, confusing SDK package versions with compatibility metadata |
+| “Which v should I pass to SDK calls or current swap endpoints?” | Omit `v` from raw HTTP requests and caller options. SDK 1.4.0 sends `v=1001500` for compatibility on single-input quotes. Choose the Router by endpoint | Requiring a manual version setting, confusing package or OpenAPI versions with the Router or the compatibility value |
