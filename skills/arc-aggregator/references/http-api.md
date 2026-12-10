@@ -1,10 +1,8 @@
 # Arc Mainnet HTTP API
 
-Checked: **2026-09-15**. Verified SDK contract: **`@masterpeach/arc-aggregator-sdk@1.0.0`**, specifically its published `ApiClient` and type declarations. Live status returned HTTP/business success, chain `5042` and the documented Router. Route and execution response shapes below were checked against the published SDK, not live swap requests.
+Checked **2026-12-10** against `@masterpeach/arc-aggregator-sdk@1.4.0` and public docs. Only status and a read-only legacy preview were probed live. Exact-input ERC-20 swaps only; omit caller-supplied `v` (the SDK can add compatibility metadata).
 
-Request-mode and version guidance reviewed **2026-10-23**: exact-input only; callers need not supply `v`. SDK `1.0.0` still appends a compatibility value internally; that does not make it an application requirement.
-
-Sources: [published SDK](https://www.npmjs.com/package/@masterpeach/arc-aggregator-sdk/v/1.0.0), [client configuration and errors](https://docs.peach.ag/documentation/arc/aggregator/core-features/api-configuration-cancellation-and-errors), [Direct Allowance](https://docs.peach.ag/documentation/arc/aggregator/core-features/direct-allowance), [Permit2 Witness](https://docs.peach.ag/documentation/arc/aggregator/core-features/delegated-execution-with-permit2-witness).
+Sources: [published SDK](https://www.npmjs.com/package/@masterpeach/arc-aggregator-sdk/v/1.4.0), [client configuration and errors](https://docs.peach.ag/documentation/arc/aggregator/core-features/api-configuration-cancellation-and-errors), [Direct Allowance](https://docs.peach.ag/documentation/arc/aggregator/core-features/direct-allowance), [Permit2 Witness](https://docs.peach.ag/documentation/arc/aggregator/core-features/delegated-execution-with-permit2-witness).
 
 Use the [Arc HTTP reference](https://docs.peach.ag/api-reference/arc-aggregator). Keep `/arc` in the base URL and use the documented ERC-20 request behavior.
 
@@ -16,11 +14,15 @@ Base URL: **`https://api.peach.ag/arc`**. The table documents the methods used b
 | --- | --- | --- |
 | `GET /router/status` | `ApiClient.getStatus()` | Providers, indexing state, router identity and fee policy |
 | `GET /router/find_routes` | `findRoutes(...)` | Indicative quote; no transaction, plan or payer signature |
-| `GET /router/swap` | `swap(...)` | Direct execution; `DIRECT_ALLOWANCE` / `TRANSACTION_READY` |
-| `GET /router/swap/prepare` | `swapPrepare(...)` | Delegated artifact; `PERMIT2_WITNESS` / `PAYER_SIGNATURE_REQUIRED` |
-| `POST /router/swap/build` | `swapBuild(...)` | Frozen delegated transaction; `PERMIT2_WITNESS` / `TRANSACTION_READY` |
+| `GET /router/swap` | `swap(...)` | Legacy Router V1 Direct Allowance |
+| `GET /router/swap/allowance` | `swapAllowance(...)` | Router V2 Direct Allowance |
+| `GET /router/allowance/swap` | `allowanceSwap(...)` | Alternate V2 Direct Allowance path |
+| `GET /router/swap/permit2` | `swapPermit2(...)` | V2 Permit2 Witness preparation |
+| `POST /router/swap/permit2/build` | `swapPermit2Build(...)` | Complete the frozen two-request Permit2 quote |
+| `GET /router/permit2/swap` | `permit2Swap(...)` | V2 Permit2 with an empty-signature template; complete it locally with the SDK |
+| `GET/POST /router/allowance/merge_swap` | `getMergeSwapAllowance(...)` | V2 ordered Direct Allowance batch; compatible `mergeSwapAllowance()` uses `/router/merge_swap/allowance` |
 
-`ArcClient.swap` and its prepare/build methods add execution validation to these raw HTTP operations. A ready transaction is not a mined transaction.
+Do not use the removed `/router/swap/prepare` or `/router/swap/build` endpoints. `ArcClient` adds execution validation that the HTTP client does not provide. A ready transaction is not a submitted transaction.
 
 ## Request fields
 
@@ -30,6 +32,7 @@ Only exact-input is supported. Use `by_amount_in=true`; do not send `false` or e
 | --- | --- | --- |
 | `from`, `target` | Same names | Distinct input/output ERC-20 addresses |
 | `amount` | `amount: bigint` | Positive input amount in raw token units |
+| `chain_id` | `ApiClientConfig.chainId` | `5042` for Mainnet; put it in the URL query, including POST requests |
 | `by_amount_in` | `byAmountIn` | Exact-input only; use `true` |
 | `depth` | `depth` | Route depth; SDK sends `3` by default |
 | `split_count` | `splitCount` | Route split setting; SDK sends `20`, not a promise of 20 paths |
@@ -43,9 +46,9 @@ Only exact-input is supported. Use `by_amount_in=true`; do not send `false` or e
 | `custom_fee_receiver` | `customFeeReceiver` | Required for positive fee; nonzero, distinct from recipient and Router |
 | `native_in`, `native_out` | `nativeIn`, `nativeOut` | Omit or `false`; Arc execution is ERC-20-only |
 
-The execution-only fields apply to swap and prepare, not to a plain preview. There is no documented custom `partner_id` or arbitrary `hookData` field on these execution requests. Do not invent one to pass Launchpad attribution through the Aggregator.
+Execution-only fields do not apply to a plain preview. V2 supports optional bytes32 `partner_id` bound to the signed plan. Single-input V2 execution may opt into `partial_fill=true`; see [integration](integration.md) for its separate semantics from `allowPartialInput`. Do not invent arbitrary `hookData` fields.
 
-Build accepts only a bytes32 `quote_id` and the payer signature in its JSON body; it does not accept changed order terms:
+The two-request Permit2 build accepts a bytes32 `quote_id` and the payer signature in its JSON body; it does not accept changed order terms:
 
 ```json
 {
@@ -63,6 +66,7 @@ curl --fail-with-body --get 'https://api.peach.ag/arc/router/find_routes' \
   --data-urlencode "from=${FROM_TOKEN:?Set the input ERC-20 address}" \
   --data-urlencode "target=${TO_TOKEN:?Set the output ERC-20 address}" \
   --data-urlencode "amount=${AMOUNT_RAW:?Set a positive integer input amount}" \
+  --data-urlencode 'chain_id=5042' \
   --data-urlencode 'by_amount_in=true'
 ```
 
@@ -71,15 +75,15 @@ This shell command does not check business success; parse and validate the respo
 ## Response interpretation
 
 - Require both an HTTP success and a JSON envelope with `code: 200`; success data is under `data`. Handle malformed/non-JSON responses separately.
-- Status exposes `providers`, `chainflows`, and `arc_router`. Check `chain_id === 5042` and the pinned Router, not just that `providers` is nonempty. Policy caps are live configuration.
-- Quote exposes `request_id`, `quote_ts`, `amount_in`, `amount_out`, `paths` and `contracts.execution_router`. A path includes provider, adapter, pool identifier, currencies, direction, fees, per-leg amounts and optional `extra_data`.
+- Status exposes `providers`, `chainflows`, and `arc_router`. Check `chain_id === 5042` and the pinned V2 Router, not just that `providers` is nonempty. Policy caps are live configuration.
+- Quote exposes `request_id`, `quote_ts`, `amount_in`, `amount_out`, `paths` and the legacy V1 `contracts.execution_router`. A path includes provider, adapter, pool identifier, currencies, direction, fees, per-leg amounts and optional `extra_data`.
 - Direct execution includes `quote_id`, `plan_hash`, roles, fees, signatures and `tx`. `tx` contains `to`, `data`, `value`, `entrypoint: "executePlan"` and `amount_out_min`.
-- Prepare includes `quote_id`, `plan_hash`, roles, amounts, `amount_out_min` and `payer_authorization` (Permit2 owner/token/amount/nonce/deadline/Witness typed data). It has no executable `tx` or full plan.
-- Build returns the transaction for that frozen artifact. SDK Direct/ready results expose `tx.amountOutMin` as `bigint`; a delegated prepared minimum is `BigInt(prepared.raw.amount_out_min)` in version `1.0.0`.
+- Two-request Permit2 preparation includes `quote_id`, `plan_hash`, roles, amounts, `amount_out_min` and `payer_authorization` (Permit2 owner/token/amount/nonce/deadline/Witness typed data). The single-request Permit2 response also carries an empty-signature template; it is not ready to submit.
+- Build returns the transaction for that frozen artifact. SDK Direct/ready results expose `tx.amountOutMin` as `bigint`; a delegated prepared minimum is `BigInt(prepared.raw.amount_out_min)`.
 - Amounts and nonces use arbitrary-precision integers. `quote_ts` and chainflow `update_at` are Unix milliseconds; plan and Witness deadlines are Unix seconds. `deadline_secs` is a duration, not an absolute timestamp.
-- Version 1.0.0 accepts preview pool identifiers as addresses (V2/V3) or bytes32 (V4); `ApiRoutePath.pool` is now a `string`, not an address-only type. Execution targets remain 20-byte addresses. Do not hand-build execution steps from previews.
+- Preview paths use pool identifiers as addresses (V2/V3) or bytes32 (V4). Execution targets remain 20-byte addresses. Do not hand-build execution steps from previews.
 
-Optional SDK `apiKey` is sent as the `apikey` query parameter. Keep private credentials on a backend and redact query strings. Do not assume a permanent authentication exemption or an unlimited quota. Do not cache signed execution artifacts as reusable quotes.
+The SDK sends optional `apiKey` as `apikey` on quote requests; Merge Swap POST sends it in the body. It is not sent on status or Permit2 build. Keep private credentials on a backend and redact query strings. Do not assume a permanent authentication exemption or an unlimited quota. Do not cache signed execution artifacts as reusable quotes.
 
 ## Error handling
 

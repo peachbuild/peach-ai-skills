@@ -1,12 +1,12 @@
 # Networks, deployment verification and ABIs
 
-Checked: **2026-09-15**. Verified package: **`@masterpeach/launchpad-sdk@1.0.0`**, with `viem@2.55.10`. The package's deployment exports were compared with the public address page. Attempts to run the full `verifyLaunchpadDeployment` check on both networks encountered HTTP failures; current on-chain wiring and economics are not claimed as verified.
+Package/examples rechecked: **2026-12-10**. Verified package: **`@masterpeach/launchpad-sdk@1.0.1`**, with `viem@2.55.10`. The stable package exports were checked offline. The Mainnet addresses below are Classic; the Testnet column is the stable package's historical Classic RC2 preset, not Pro. Current on-chain wiring and economics were not verified.
 
-Sources: [contract addresses](https://docs.peach.ag/documentation/arc/launchpad/contract-address), [quickstart](https://docs.peach.ag/documentation/arc/launchpad/quickstart), [SDK/contract map](https://docs.peach.ag/documentation/arc/launchpad/core-features), [published package](https://www.npmjs.com/package/@masterpeach/launchpad-sdk/v/1.0.0).
+Sources: [contract addresses](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/contract-address), [Classic/Pro product selector](https://docs.peach.ag/documentation/arc/launchpad), [published package](https://www.npmjs.com/package/@masterpeach/launchpad-sdk/v/1.0.1).
 
 ## Select the whole deployment
 
-| Setting | Testnet | Mainnet |
+| Setting | Classic Testnet RC2 (legacy) | Classic Mainnet |
 | --- | --- | --- |
 | Chain ID | `5042002` | `5042` |
 | RPC | `https://rpc.testnet.arc.io` | `https://rpc.arc-scan.org` |
@@ -15,13 +15,13 @@ Sources: [contract addresses](https://docs.peach.ag/documentation/arc/launchpad/
 | Quote assets | USDC and test-only tUSDG | USDC |
 | Holder-aware creation | Supported by the checked deployment | Supported by the checked deployment |
 
-Use Testnet for tutorials, with an explicit network selection in application configuration. Never fall back to another network when an RPC fails. Persist/index state by chain and deployment identity; RC1 and RC2 records cannot be merged. Network selection must replace the complete deployment, not just Factory or chain ID.
+Use the stable Testnet preset only for explicitly selected Classic RC2 work. For new Pro Testnet integrations use the experimental SDK and Pro contract addresses linked by the official product selector. The stable 1.0.1 package does not export `/v2`. Never fall back to another network when an RPC fails. Persist/index state by chain and deployment identity; RC1 and RC2 records cannot be merged. Network selection must replace the complete deployment, not just Factory or chain ID.
 
-The public docs report launches open on both networks, but availability is mutable. Read the current creator's launch gate before creating; the SDK capability flag is only an application setting.
+Launch availability is mutable. Read the current creator's launch gate before creating; the SDK capability flag is only an application setting.
 
 ## Core address snapshot
 
-| Contract | Testnet | Mainnet |
+| Contract | Classic Testnet RC2 (legacy) | Classic Mainnet |
 | --- | --- | --- |
 | LaunchFactory | `0xd60804941f49270C74F4C7E8686e288723360A75` | `0x7E462d220b6b0a4c55B205B613133dc1C1Cc9dC1` |
 | Current LaunchForwarder | `0xEfFef0A2059E0B61b9253403AfB43a414F0994A9` | `0x7b9720bC177e8B6F96962e9b15891f27108cAd40` |
@@ -37,6 +37,10 @@ The public docs report launches open on both networks, but availability is mutab
 USDC's ERC-20 address is `0x3600000000000000000000000000000000000000` on both networks, with 6 decimals. Testnet tUSDG is `0x4608e7FC3163f11c241a7cDD1C8A7d46F150e37a`, also 6 decimals, and must not appear in a Mainnet launch. Native gas USDC uses 18 decimals. Read actual asset decimals and approved quote-token configuration.
 
 The old Mainnet Forwarder `0x9C87E4bf9720b7e40DeD02D23193F75Cb3E6dFF7` is retained in the checked SDK as `legacyLaunchForwarder` for history, not as a creation fallback. Earlier SDK snapshots also omitted the Mainnet Holder factory. Upgrade/reconcile the full deployment and its ABI when these values differ. `verifyLaunchpadDeployment` checks identity, wiring and economics, including the Factory's current Forwarder and the Holder factory's authorized Forwarder. Do not suppress its failures.
+
+## Pro Testnet is a separate integration
+
+Use the [Pro quickstart](https://docs.peach.ag/documentation/arc/launchpad/launchpad-pro/quickstart) and [Pro deployment](https://docs.peach.ag/documentation/arc/launchpad/launchpad-pro/contract-address) when the task requires separate buy/sell Creator Tax, Creator-selected pool protection, or [Distributor V2 revenue strategies](https://docs.peach.ag/documentation/arc/launchpad/launchpad-pro/core-features/revenue-distribution). Pin the experimental version specified by the integration. Check network, Factory, and published per-token reward instance before choosing an ABI or an approval target. Do not apply the Classic Holder/Forwarder recipe to Pro. Pro is documentation-only here; the offline examples below use Classic.
 
 ## SDK to contract map
 
@@ -61,7 +65,7 @@ The Factory is not the curve-trade counterparty. Resolve each token's curve; do 
 
 ## Complete client setup
 
-Save as `launchpad-setup.ts`. Pass `"testnet"` for a tutorial or explicitly `"mainnet"` for production. The SDK requires application URL metadata; the example neither invents a Launchpad HTTP service nor starts subscriptions. Use the application's own origin for `apiBaseUrl` and the chosen RPC for `realtimeUrl` if following the official RPC-only quickstart. Supply the application's actual explorer URL.
+Save as `launchpad-setup.ts`. Pass `"testnet"` only for Classic RC2, or explicitly `"mainnet"` for Classic production. Supply the explorer URL for the selected network. SDK 1.0.1 no longer requires `apiBaseUrl` or `realtimeUrl` in `LaunchpadChainConfig`; the example uses only RPC.
 
 ```ts
 // example: launchpad-setup.ts
@@ -78,7 +82,7 @@ export const deployments = {
 
 export async function connectLaunchpad(
   network: keyof typeof deployments,
-  app: { explorerUrl: string; apiBaseUrl: string; realtimeUrl: string },
+  app: { explorerUrl: string },
   walletClient?: WalletClient,
 ) {
   if (!Object.hasOwn(deployments, network)) throw new Error("Choose Arc Testnet or Mainnet");
@@ -98,7 +102,7 @@ export async function connectLaunchpad(
   const chain = defineLaunchpadChain({
     slug: `arc-${network}`, chainId: deployment.chainId, family: "evm",
     nativeCurrency: { symbol: "USDC", decimals: 18 }, rpcUrls: [rpcUrl],
-    ...app, deployment, quoteTokens: deployment.economics.quoteTokens,
+    explorerUrl: app.explorerUrl, deployment, quoteTokens: deployment.economics.quoteTokens,
     capabilities: { create: true, bondingTrade: true, partnerAttribution: true },
     confirmations: 2,
   });

@@ -1,10 +1,10 @@
 # Graduation, revenue and event integration
 
-Checked: **2026-09-15**. Verified package: **`@masterpeach/launchpad-sdk@1.0.0`**. Contract behavior is drawn from the public feature guides; no live graduation, claim or recovery transaction was performed.
+Package/examples rechecked: **2026-12-10**. Verified package: **`@masterpeach/launchpad-sdk@1.0.1`**. Contract behavior is drawn from the public feature guides; no live graduation, claim or recovery transaction was performed.
 
-Sources: [graduation](https://docs.peach.ag/documentation/arc/launchpad/core-features/graduation), [fees and Holder claims](https://docs.peach.ag/documentation/arc/launchpad/core-features/fees-and-claims), [Partners](https://docs.peach.ag/documentation/arc/launchpad/core-features/partners), [buyback and vesting](https://docs.peach.ag/documentation/arc/launchpad/core-features/buyback-and-vesting), [emergency exit](https://docs.peach.ag/documentation/arc/launchpad/core-features/emergency-exit), [events and indexing](https://docs.peach.ag/documentation/arc/launchpad/core-features/events-and-indexing).
+Sources: [graduation](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/graduation), [fees and Holder claims](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/fees-and-claims), [Partners](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/partners), [buyback and vesting](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/buyback-and-vesting), [emergency exit](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/emergency-exit), [events and indexing](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/events-and-indexing).
 
-Read only the sections relevant to the integration, with [network and contract identity](networks-and-contracts.md). For feature-specific acceptance checks use the [official integration checklist](https://docs.peach.ag/documentation/arc/launchpad/core-features/integration-checklist).
+Read only the sections relevant to the integration, with [network and contract identity](networks-and-contracts.md). For feature-specific acceptance checks use the [official integration checklist](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/integration-checklist).
 
 ## Lifecycle and trading destination
 
@@ -30,7 +30,7 @@ If pool creation fails, assets remain in the executor and the status stays `swep
 
 - Resolve `MemeHook.poolForToken(token)` and `poolConfig(poolId)` at a consistent block. Verify the active official PoolKey, currencies, fee, tick spacing, Hook and calculated poolId against the deployment.
 - **Mainnet:** use this repository's `arc-aggregator` skill when available, or the [official Aggregator guide](https://docs.peach.ag/documentation/arc/aggregator/overview), with the Mainnet API. A pool may need time to be indexed; `5010` can be a transition state. Do not force curve-only routing.
-- **Testnet:** use the official [V4 pool structure](https://docs.peach.ag/documentation/arc/launchpad/core-features/uniswap-v4-hooks/overview-and-pool-structure) and [V4 trading integration](https://docs.peach.ag/documentation/arc/launchpad/core-features/uniswap-v4-hooks/trading-integration) guides with Testnet contracts. Do not call the Mainnet Aggregator for a Testnet token.
+- **Classic Testnet RC2:** use the official [V4 pool structure](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/uniswap-v4-hooks/overview-and-pool-structure) and [V4 trading integration](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/uniswap-v4-hooks/trading-integration) guides with Testnet contracts. Do not call the Mainnet Aggregator for a Testnet token.
 - The documented V4 Test Swap Router is a test helper, not a production routing recommendation. Hook callbacks are invoked by PoolManager. Do not copy Testnet Permit2 into Mainnet or into Aggregator delegated execution.
 
 ## FeeEscrow and Partner claims
@@ -47,7 +47,7 @@ Curve base fees, snipe tax, Creator Tax, Hook fees and Partner allocation are di
 
 For attribution, `getPartnerUsability(partnerId)` distinguishes usable from earning. Zero bytes32 means no Partner. Unknown nonzero IDs revert the trade; registered disabled Partners remain usable but earn nothing. Disabling a Partner freezes claims without erasing balances; a recipient change transfers access to the unclaimed ledger. Curve trades accept a checked `partnerId`; V4 uses `encodeLaunchpadPartnerHookData`. Do not assume the Aggregator exposes either as a custom request field.
 
-Keeper fee sweeps have role-specific permissions; they are not ordinary wallet claims. Read [Hook settlement](https://docs.peach.ag/documentation/arc/launchpad/core-features/uniswap-v4-hooks/fee-settlement-and-state) only when integrating that workflow. Curve `sweepFees` requires the configured fee-sweep operator and a meaningful buyback minimum; a sweep can also advance graduation.
+Keeper fee sweeps have role-specific permissions; they are not ordinary wallet claims. Read [Hook settlement](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/uniswap-v4-hooks/fee-settlement-and-state) only when integrating that workflow. Curve `sweepFees` requires the configured fee-sweep operator and a meaningful buyback minimum; a sweep can also advance graduation.
 
 ## Holder claims
 

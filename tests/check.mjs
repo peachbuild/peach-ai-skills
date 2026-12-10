@@ -45,8 +45,8 @@ const consumer = resolve(args[1]);
 assert(consumer !== resolve(root) && !consumer.startsWith(root), "Use a temporary consumer outside the repository");
 const modules = join(consumer, "node_modules");
 for (const [name, version] of Object.entries({
-  "@masterpeach/arc-aggregator-sdk": "1.0.0",
-  "@masterpeach/launchpad-sdk": "1.0.0",
+  "@masterpeach/arc-aggregator-sdk": "1.4.0",
+  "@masterpeach/launchpad-sdk": "1.0.1",
   viem: "2.55.10", typescript: "5.9.2",
 })) {
   assert.equal(JSON.parse(readFileSync(join(modules, name, "package.json"), "utf8")).version, version);
@@ -61,12 +61,11 @@ writeFileSync(join(output, "tsconfig.json"), JSON.stringify({
 }));
 execFileSync(process.execPath, [join(modules, "typescript/bin/tsc"), "-p", join(output, "tsconfig.json")], { stdio: "inherit" });
 const load = name => import(pathToFileURL(join(output, "compiled", name)).href);
-const { assertMainnetStatus, createMainnetClient, API_BASE_URL, EXECUTION_ROUTER } = await load("aggregator-setup.js");
+const { assertMainnetStatus, API_BASE_URL, EXECUTION_ROUTER, LEGACY_EXECUTION_ROUTER } = await load("aggregator-setup.js");
 const { previewMainnetSwap } = await load("aggregator-quote.js");
 const { minimumFromQuote, requireConfirmedMinimum } = await load("aggregator-minimum.js");
 const { deployments, connectLaunchpad } = await load("launchpad-setup.js");
 const { readLaunchTerms } = await load("launchpad-terms.js");
-await assert.rejects(createMainnetClient("0x0000000000000000000000000000000000000000"));
 await assert.rejects(connectLaunchpad("unsupported", {}), /Choose Arc Testnet or Mainnet/);
 await assert.rejects(readLaunchTerms({ getLaunchGate: async (_creator, options) => {
   assert.equal(options.blockNumber, 77n);
@@ -78,7 +77,7 @@ const status = { providers: ["UNISWAPV4"], chainflows: [], arc_router: {
   max_custom_fee_bps: 100, max_protocol_cut_bps: 10000,
 } };
 assertMainnetStatus(status);
-for (const overrides of [{ chain_id: 5042002 }, { chain_id: undefined },
+for (const overrides of [{ chain_id: 5042002 }, { chain_id: undefined }, { execution_router_address: LEGACY_EXECUTION_ROUTER },
   { execution_router_address: "0x1111111111111111111111111111111111111111" }]) {
   assert.throws(() => assertMainnetStatus({ ...status, arc_router: { ...status.arc_router, ...overrides } }));
 }
@@ -118,12 +117,13 @@ const originalFetch = globalThis.fetch;
 const requests = [];
 const from = "0x3600000000000000000000000000000000000000";
 const target = "0x1111111111111111111111111111111111111111";
-let responseRouter = EXECUTION_ROUTER;
+let responseRouter = LEGACY_EXECUTION_ROUTER;
 let quoteCode = 200;
 let poolId = `0x${"ab".repeat(32)}`;
 globalThis.fetch = async input => {
   const url = new URL(String(input));
   assert.equal(url.origin + "/arc", API_BASE_URL);
+  assert.equal(url.searchParams.get("chain_id"), "5042");
   requests.push(url);
   const isStatus = url.pathname === "/arc/router/status";
   assert(isStatus || url.pathname === "/arc/router/find_routes", "Preview tried an execution endpoint");
@@ -150,14 +150,46 @@ try {
   poolId = `0x${"ab".repeat(31)}`;
   await assert.rejects(previewMainnetSwap(from, target, 1n));
   poolId = `0x${"ab".repeat(32)}`;
-  responseRouter = target;
-  await assert.rejects(previewMainnetSwap(from, target, 1n), /unexpected Execution Router/);
-  responseRouter = EXECUTION_ROUTER;
+  for (const wrongRouter of [target, EXECUTION_ROUTER]) {
+    responseRouter = wrongRouter;
+    await assert.rejects(previewMainnetSwap(from, target, 1n), /unexpected Execution Router/);
+  }
+  responseRouter = LEGACY_EXECUTION_ROUTER;
   quoteCode = 5010;
   await assert.rejects(previewMainnetSwap(from, target, 1n), error => error.code === 5010);
 } finally {
   globalThis.fetch = originalFetch;
 }
+
+// Inspect the published client's request routing without obtaining execution artifacts.
+const { ApiClient } = await import(pathToFileURL(join(modules, "@masterpeach/arc-aggregator-sdk/dist/index.js")).href);
+const executionRequests = [];
+const api = new ApiClient({ baseUrl: API_BASE_URL, chainId: 5042, fetch: async (input, init) => {
+  const url = new URL(String(input));
+  assert.equal(url.searchParams.get("chain_id"), "5042");
+  executionRequests.push({ path: url.pathname, url, init });
+  return new Response(JSON.stringify({ code: 5010, msg: "offline fixture" }), {
+    headers: { "content-type": "application/json" },
+  });
+} });
+const direct = { from, target, amount: 1000n, executor: target };
+const delegated = { ...direct, payer: from, recipient: target };
+for (const [request, path] of [
+  [() => api.swap(direct), "/arc/router/swap"],
+  [() => api.swapAllowance({ ...direct, partialFill: true }), "/arc/router/swap/allowance"],
+  [() => api.allowanceSwap(direct), "/arc/router/allowance/swap"],
+  [() => api.swapPermit2(delegated), "/arc/router/swap/permit2"],
+  [() => api.permit2Swap(delegated), "/arc/router/permit2/swap"],
+  [() => api.getMergeSwapAllowance({ froms: [{ coinType: from, amount: 1000n }], target, executor: target }, "POST"),
+    "/arc/router/allowance/merge_swap"],
+]) {
+  const before = executionRequests.length;
+  await assert.rejects(request, error => error.code === 5010);
+  assert.equal(executionRequests.length, before + 1);
+  assert.equal(executionRequests.at(-1).path, path);
+}
+assert.equal(executionRequests[1].url.searchParams.get("partial_fill"), "true");
+assert.equal(executionRequests.at(-1).init.method, "POST");
 
 const launchpad = await import(pathToFileURL(join(modules, "@masterpeach/launchpad-sdk/dist/index.js")).href);
 const addressDoc = readFileSync(join(root, "skills/arc-launchpad/references/networks-and-contracts.md"), "utf8");
@@ -191,9 +223,10 @@ assert.equal(launchpad.assertSlippage({ bps: 5000 }), 5000);
 for (const bps of [-1, 0.5, NaN, Infinity, 5001, 10000]) {
   assert.throws(() => launchpad.applySlippageToMinimumOut(1000n, { bps }), launchpad.InvalidSlippageError);
 }
-for (const quote of [-1n, 0n, 1n]) {
+for (const quote of [-1n, 0n]) {
   assert.throws(() => launchpad.applySlippageToMinimumOut(quote, { bps: 50 }), launchpad.InvalidSlippageError);
 }
+assert.equal(launchpad.applySlippageToMinimumOut(1n, { bps: 50 }), 1n);
 const submittedMinimum = launchpad.applySlippageToMinimumOut(1000n, { bps: 50 });
 assert.equal(submittedMinimum, 995n);
 assert.equal(launchpad.mulDivUp(submittedMinimum, 60n, 100n), 597n);

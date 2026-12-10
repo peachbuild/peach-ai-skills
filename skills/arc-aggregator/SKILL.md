@@ -27,11 +27,11 @@ Start with the relevant reference and the target application's installed SDK ver
 ## Integration invariants
 
 - Set `api.baseUrl` to `https://api.peach.ag/arc`; quote at `https://api.peach.ag/arc/router/find_routes`. Never use the SDK's Testnet defaults or silently switch networks.
-- Pin RPC, wallet, API chain and Execution Router proxy to the same Mainnet deployment. The required `weth` is an explicit verified deployment input, not a Testnet or zero-address placeholder.
+- Pin RPC, wallet, and API to Mainnet. Use the documented USDC ERC-20 interface for the SDK `weth` field. Keep the V1 legacy preview and V2 execution addresses separate.
 - Support **exact-input ERC-20 swaps only**; fixed-output/exact-output mode is unsupported. Use `byAmountIn: true` where exposed by the legacy SDK; never offer `false`. Callers need not supply `v`; the pinned SDK may append it for compatibility.
 - Use integer base units and token decimals. USDC's ERC-20 interface has 6 decimals; native gas USDC has 18. Native swap flags are unsupported.
 - `findRoutes` is a preview with no transaction or approval. After the application's user confirms, refresh execution using the confirmed order. Quote-refresh timers never execute trades.
-- Direct approval targets the Router proxy. Delegated ERC-20 approval targets canonical Permit2, while its Witness spender and final transaction destination are the Router proxy.
+- Use `swapAllowance()` for V2 Direct, with the V2 Router as approval spender. For V2 Permit2, approve canonical Permit2; the Witness spender and final transaction destination are the V2 Router. `swap()` remains V1. See the integration reference for Merge Swap, partial fills and Circle Unified Account.
 - A graduated Launchpad token may temporarily have no route. Check lifecycle, V4 availability and indexing; do not send it back to a closed curve or force a `LAUNCHPAD` provider filter.
 
 Generate the integration and its focused checks. Explain unresolved deployment inputs or verification failures instead of inventing them. This skill does not authorize the agent to sign or submit transactions on the developer's behalf.

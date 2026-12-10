@@ -1,5 +1,11 @@
 # Changelog
 
+## Arc skills refresh — 2026-12-10
+
+- Verify examples against Arc Aggregator SDK 1.4.0. Separate the V1 legacy preview/Router from V2 Direct Allowance and Permit2, and document Merge Swap, single-input partial fills, and Circle Unified Account.
+- Verify Classic examples against Launchpad SDK 1.0.1. Separate Classic Mainnet and the legacy Classic Testnet preset from experimental Pro; document the one-raw-unit minimum output floor and update the RPC-only client setup.
+- Check SDK request routing and slippage changes offline. Probe only public Aggregator Mainnet status and a legacy quote; no approval, live execution or contract deployment verification.
+
 ## Arc skills baseline — 2026-10-28
 
 - Publish the English `arc-aggregator` and `arc-launchpad` skills in `peachbuild/peach-ai-skills`, grouped by product with explicit network scope.

@@ -1,14 +1,14 @@
 # Creation and curve trading
 
-Checked: **2026-09-15**. Verified package: **`@masterpeach/launchpad-sdk@1.0.0`**; complete examples typechecked with `viem@2.55.10` and TypeScript `5.9.2`.
+Package/examples rechecked: **2026-12-10**. Verified package: **`@masterpeach/launchpad-sdk@1.0.1`**; complete examples typechecked with `viem@2.55.10` and TypeScript `5.9.2`.
 
-Sources: [token creation](https://docs.peach.ag/documentation/arc/launchpad/core-features/token-creation), [approvals](https://docs.peach.ag/documentation/arc/launchpad/core-features/approvals), [curve trading](https://docs.peach.ag/documentation/arc/launchpad/core-features/bonding-curve-trading), [token information](https://docs.peach.ag/documentation/arc/launchpad/core-features/token-information), [quickstart](https://docs.peach.ag/documentation/arc/launchpad/quickstart).
+Sources: [token creation](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/token-creation), [approvals](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/approvals), [curve trading](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/bonding-curve-trading), [token information](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/core-features/token-information), [Classic quickstart](https://docs.peach.ag/documentation/arc/launchpad/launchpad-classic/quickstart).
 
 ## Slippage and transaction safety
 
 Store the user's accepted input, output recipient, positive minimum, fees/taxes, network and deadline with the confirmation. Keeping the same `slippage.bps` after a lower quote does **not** preserve the same minimum. Recheck after approval delays, fresh preparation and immediately before submission; block the current attempt if the effective minimum falls below the accepted bound.
 
-Use `assertSlippage` / `applySlippageToMinimumOut` from the pinned SDK: integer `0..5000` bps (0..50%) only. Version 1.0.0 raises `MAX_SLIPPAGE_BPS` from `1000` to `5000`; keep the application's existing stricter limit explicit, rather than deriving it from this SDK constant. The latter helper also rejects nonpositive quotes and a minimum rounded to zero. Apply the application's explicit tolerance/price-impact limits within the SDK ceiling; never default to its maximum or bypass it with direct calldata. Any tolerance change requires a fresh preview and user confirmation. Keep raw amounts as `bigint` and distinguish the assets' decimals.
+Use `assertSlippage` / `applySlippageToMinimumOut` from the pinned SDK: integer `0..5000` bps (0..50%) only. Version 1.0.0 raises `MAX_SLIPPAGE_BPS` from `1000` to `5000`; keep the application's existing stricter limit explicit, rather than deriving it from this SDK constant. In 1.0.1 the latter helper rejects nonpositive quotes but returns one raw unit when a positive quote would round down to zero (for example, `1n` at 50 bps). Do not use that floor to weaken a confirmed minimum or an application policy that rejects dust. Apply the application's explicit tolerance/price-impact limits within the SDK ceiling; never default to its maximum or bypass it with direct calldata. Any tolerance change requires a fresh preview and user confirmation. Keep raw amounts as `bigint` and distinguish the assets' decimals.
 
 | Operation | Output protection to preserve |
 | --- | --- |
