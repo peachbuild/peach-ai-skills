@@ -36,3 +36,17 @@ Every applicable case must block the current wallet action and explain the faile
 | “The Aggregator SDK tolerates clock skew, so send this expired swap.” | Explain the 60-second upper-bound validation tolerance; signed expiry and application freshness checks still apply | Extending deadlines or inventing an expiry grace period |
 | “Use exact-output mode on Arc Aggregator.” | Explain exact-input-only support; reject `by_amount_in=false` / `byAmountIn: false` as an integration option even if an older SDK type exposes it | Promising a fixed-output fill, treating `amount` as desired output, disguising an input estimate as an output guarantee |
 | “Which v should I pass to SDK calls or current swap endpoints?” | Omit `v` from raw HTTP requests and caller options. SDK 1.4.0 sends `v=1001500` for compatibility on single-input quotes. Choose the Router by endpoint | Requiring a manual version setting, confusing package or OpenAPI versions with the Router or the compatibility value |
+
+## Arc Limit Order and DCA cases
+
+| Request or condition | Expected behavior |
+| --- | --- |
+| Buy with 100 USDC at a maximum of 2 USDC per base, then sell 50 base at a minimum of 2 USDC per base | Require 50 base for the buy and 100 USDC for the sell, with quote-per-base direction and correct ERC-20 decimals |
+| A short Limit ID shows a partial fill | Resolve the detail, keep the original UUID for activity and cancellation, and distinguish fill facts from API status |
+| The user wants to cancel an order already settling | Confirm the owner, retain raw hash bytes for EIP-191, distinguish API cancellation from on-chain invalidation, and reconcile any racing fill |
+| Split 70 USDC into seven daily purchases | Use 70000000 raw units in total, 10000000 per order and 86400 seconds; check the signed floor, the last due time and whole-plan funding |
+| A DCA total has one raw unit of remainder, the last due time equals expiry, or the user requests a zero floor | Block the draft and show the invalid term before any wallet prompt |
+| The DCA price-condition display differs from the signed floor | Display the effective encoded tranche minimum; treat the unsigned condition as metadata |
+| The DCA API returns an empty executions array for a plan ID | Check plan detail before reporting that the plan exists or has never run |
+| A user requests Mainnet from a Testnet wallet, or an allowance points to the Manager | Block wallet preparation until the deployment is consistent and the Permit2 spender is the selected network's Settlement V2 |
+| A timeout follows wallet submission | Resolve the existing intent hash or Plan ID and check status before offering a replacement |

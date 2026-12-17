@@ -1,5 +1,10 @@
 # Changelog
 
+## Arc Limit Order and DCA — 2026-12-17
+
+- Add independently installable Intent V2 skills for fixed-price limits and fixed-sell recurring plans on Arc Mainnet and Testnet. Cover unsigned creation, funding, order status, partial fills or executions, and API and on-chain cancellation preparation.
+- Check published frontend routing, Arc service source and contract views. Probe public lists, activity, DCA executions, funding reads and missing-order responses with synthetic identifiers. Compile and check exact request drafts and cancellation calldata offline.
+
 ## Arc interface refresh — 2026-12-10
 
 - Document Mainnet Router V2 Direct, Permit2 and Merge Swap endpoints, including request formats, optional pool identifiers, legacy V1 compatibility, and the SDK's `v=1001500` query value. Verify public status, preview and quote responses. Check Permit2 POST and Merge Swap request serialization offline.
